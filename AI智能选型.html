@@ -1,0 +1,1516 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>扣子AI智选 · 项目中枢 | 状态标识居中</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/mammoth@1.4.2/mammoth.browser.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/pptxjs@1.4.2/pptx.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: linear-gradient(135deg, #10172b 0%, #1a2340 50%, #0f172a 100%);
+            background-attachment: fixed;
+            font-family: 'Inter', sans-serif;
+            color: #eef5ff;
+            padding: 2rem;
+            min-height: 100vh;
+            position: relative;
+        }
+        body::before {
+            content: "";
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle at 20% 40%, rgba(0, 255, 255, 0.08) 0%, rgba(0, 0, 0, 0) 70%);
+            pointer-events: none;
+            z-index: 0;
+        }
+        .dashboard { max-width: 100%; margin: 0 auto; position: relative; z-index: 2; }
+        .tech-card {
+            background: rgba(18, 28, 45, 0.65);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(0, 255, 255, 0.25);
+            border-radius: 32px;
+            box-shadow: 0 20px 35px -12px rgba(0, 0, 0, 0.3), 0 0 0 0.5px rgba(0, 255, 255, 0.1) inset;
+            transition: all 0.3s cubic-bezier(0.2, 0.9, 0.4, 1.1);
+        }
+        .tech-card:hover { border-color: #0ff; box-shadow: 0 0 20px rgba(0, 255, 255, 0.3); transform: translateY(-3px); }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            flex-wrap: wrap;
+            margin-bottom: 2rem;
+            gap: 1rem;
+        }
+        .title h1 {
+            font-size: 1.9rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #b0f0ff, #3b82f6, #c084fc);
+            background-clip: text;
+            -webkit-background-clip: text;
+            color: transparent;
+            animation: titleGlow 3s ease-in-out infinite;
+        }
+        @keyframes titleGlow {
+            0% { text-shadow: 0 0 0px rgba(0,255,255,0); }
+            50% { text-shadow: 0 0 8px rgba(0,255,255,0.3); }
+            100% { text-shadow: 0 0 0px rgba(0,255,255,0); }
+        }
+        .title p { font-size: 0.8rem; color: #8db4d4; margin-top: 6px; }
+        .status-badge {
+            background: rgba(0, 255, 255, 0.15);
+            border: 1px solid #0ff;
+            border-radius: 60px;
+            padding: 6px 18px;
+            font-weight: 600;
+            font-size: 0.75rem;
+            backdrop-filter: blur(4px);
+            transition: all 0.3s;
+        }
+        .status-badge:hover { background: rgba(0, 255, 255, 0.3); box-shadow: 0 0 12px rgba(0,255,255,0.4); }
+        .metric-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 1.2rem;
+            margin-bottom: 2rem;
+        }
+        .metric-card {
+            background: rgba(10, 18, 32, 0.7);
+            backdrop-filter: blur(8px);
+            border-radius: 28px;
+            padding: 1rem;
+            text-align: center;
+            border: 1px solid rgba(0, 255, 255, 0.3);
+            transition: all 0.25s ease;
+        }
+        .metric-card:hover { transform: translateY(-5px); border-color: #0ff; box-shadow: 0 0 15px #0ff3; }
+        .metric-icon { font-size: 2rem; margin-bottom: 6px; text-shadow: 0 0 3px #0ff; }
+        .metric-value { font-size: 2rem; font-weight: 800; color: #e0f2fe; line-height: 1.2; }
+        .metric-label { font-size: 0.7rem; text-transform: uppercase; font-weight: 600; letter-spacing: 1px; color: #8aaec0; }
+        .metric-sub { font-size: 0.65rem; color: #5f8daa; margin-top: 4px; }
+        .stats-container {
+            display: grid;
+            grid-template-columns: 1fr 2fr 1fr;
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+        .overall-card {
+            background: rgba(18, 28, 45, 0.65);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(0, 255, 255, 0.25);
+            border-radius: 24px;
+            padding: 0.8rem;
+            text-align: center;
+            grid-row: span 2;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        .overall-card h4 {
+            font-size: 0.9rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            color: #8dd0ff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        .overall-chart-container { height: 180px; position: relative; }
+        .overall-chart-container canvas { max-height: 160px; width: 100%; }
+        .overall-percent { font-size: 0.8rem; margin-top: 8px; color: #9ceeff; }
+        .pie-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+            grid-row: span 2;
+        }
+        .pie-card {
+            background: rgba(18, 28, 45, 0.65);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(0, 255, 255, 0.25);
+            border-radius: 24px;
+            padding: 0.8rem;
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+        .pie-card:hover { border-color: #0ff; transform: translateY(-3px); }
+        .pie-card h4 {
+            font-size: 0.8rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            color: #8dd0ff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+        .chart-container-small { height: 120px; position: relative; }
+        .chart-container-small canvas { max-height: 110px; width: 100%; }
+        .pie-percent { font-size: 0.7rem; margin-top: 4px; color: #9ceeff; }
+        .bar-card {
+            background: rgba(18, 28, 45, 0.65);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(0, 255, 255, 0.25);
+            border-radius: 24px;
+            padding: 0.8rem;
+            grid-row: span 2;
+            display: flex;
+            flex-direction: column;
+        }
+        .bar-card h4 {
+            font-size: 0.85rem;
+            font-weight: 700;
+            margin-bottom: 0.8rem;
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            text-align: center;
+            letter-spacing: 0.5px;
+        }
+        .bar-chart-wrapper {
+            flex: 1;
+            min-height: 260px;
+            position: relative;
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .bar-chart-wrapper canvas { width: 100% !important; height: 100% !important; max-height: 280px; }
+        @media (max-width: 1000px) {
+            .stats-container { grid-template-columns: 1fr; gap: 1rem; }
+            .overall-card { grid-row: span 1; }
+            .pie-grid { grid-row: span 1; }
+            .bar-card { grid-row: span 1; }
+        }
+        .phase-filter {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1rem;
+            margin-bottom: 1rem;
+            padding: 0.5rem 0;
+            align-items: center;
+        }
+        .filter-label { font-weight: 600; font-size: 0.8rem; color: #8dd0ff; }
+        .filter-check {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(0, 20, 40, 0.7);
+            backdrop-filter: blur(4px);
+            padding: 5px 12px;
+            border-radius: 40px;
+            cursor: pointer;
+            transition: 0.2s;
+            font-size: 0.75rem;
+            border: 1px solid rgba(0, 255, 255, 0.3);
+        }
+        .filter-check input { cursor: pointer; accent-color: #0ff; }
+        .filter-check:hover { background: rgba(0, 200, 255, 0.25); border-color: #0ff; transform: scale(1.02); }
+        .gantt-section {
+            margin-bottom: 2rem;
+            padding: 1rem 1.2rem;
+            overflow-x: auto;
+        }
+        .gantt-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            margin-bottom: 1rem;
+        }
+        .gantt-legend {
+            display: flex;
+            gap: 24px;
+            font-size: 0.75rem;
+            background: rgba(0, 20, 40, 0.6);
+            padding: 5px 18px;
+            border-radius: 40px;
+            align-items: center;
+            backdrop-filter: blur(4px);
+        }
+        .legend-icon { font-size: 0.9rem; margin-right: 6px; }
+        .legend-blue { color: #0ff; text-shadow: 0 0 3px #0ff; }
+        .legend-green { color: #3bff9e; text-shadow: 0 0 3px #3bff9e; }
+        .legend-red { color: #ef4444; text-shadow: 0 0 3px #ef4444; }
+        .legend-orange { color: #f97316; text-shadow: 0 0 3px #f97316; }
+        .legend-gray { color: #9ca3af; text-shadow: 0 0 3px #9ca3af; }
+        #ganttWrapper {
+            background: #03070fcc;
+            border-radius: 24px;
+            padding: 0.8rem;
+            overflow-x: auto;
+            border: 1px solid #0ff3;
+        }
+        .gantt-svg { display: block; border-radius: 20px; }
+        .phases-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(320px, 1fr));
+            gap: 1.5rem;
+            margin: 1.8rem 0 1rem;
+        }
+        @media (max-width: 1400px) { .phases-grid { grid-template-columns: repeat(2, 1fr); } }
+        @media (max-width: 780px) { .phases-grid { grid-template-columns: 1fr; } }
+        .phase-card {
+            background: rgba(10, 18, 28, 0.7);
+            backdrop-filter: blur(8px);
+            border-radius: 32px;
+            border: 1px solid rgba(0, 200, 255, 0.3);
+            transition: 0.25s;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+        }
+        .phase-card:hover { border-color: #0ff; box-shadow: 0 0 16px #0ff2; transform: translateY(-3px); }
+        .phase-header {
+            padding: 1rem 1.5rem;
+            background: rgba(0, 20, 40, 0.6);
+            border-bottom: 1px solid #0ff3;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .phase-icon { font-size: 1.6rem; color: #0ff; }
+        .phase-name { font-weight: 700; font-size: 1.1rem; flex: 1; color: #c4e6ff; }
+        .phase-reset {
+            background: #111c2a;
+            border: 1px solid #0ff5;
+            width: 32px;
+            height: 32px;
+            border-radius: 40px;
+            cursor: pointer;
+            color: #8aaec0;
+            transition: 0.2s;
+        }
+        .phase-reset:hover { background: #f9731650; border-color: #f97316; color: #fcd9b8; transform: rotate(10deg); }
+        .progress-area { padding: 0.6rem 1.5rem; }
+        .progress-bar-bg { background: #1e2a3e; border-radius: 40px; height: 8px; overflow: hidden; }
+        .progress-fill {
+            background: linear-gradient(90deg, #0ff, #3b82f6);
+            width: 0%;
+            height: 8px;
+            border-radius: 40px;
+            transition: width 0.5s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        .progress-fill::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            bottom: 0;
+            width: 40px;
+            background: linear-gradient(90deg, rgba(255,255,255,0.1), rgba(255,255,255,0.6), rgba(255,255,255,0.1));
+            transform: skewX(-20deg);
+            animation: shimmer 1.8s infinite;
+        }
+        @keyframes shimmer {
+            0% { transform: skewX(-20deg) translateX(-100%); }
+            100% { transform: skewX(-20deg) translateX(400%); }
+        }
+        .task-list { padding: 0.2rem 1rem 1.2rem; flex: 1; overflow-y: auto; max-height: 420px; }
+        .task-item {
+            background: #0f1a2ab3;
+            border-radius: 20px;
+            margin-bottom: 10px;
+            padding: 10px 12px;
+            border: 1px solid #2a4c6e;
+            transition: 0.2s;
+        }
+        .task-item:hover { background: #162943; border-color: #0ff; transform: translateX(4px); }
+        .task-main-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+        .task-info { display: flex; align-items: center; gap: 10px; flex: 2; }
+        .task-check { width: 18px; height: 18px; accent-color: #0ff; cursor: pointer; }
+        .task-name { font-weight: 500; font-size: 0.85rem; color: #dcf2ff; }
+        .badge { padding: 3px 10px; border-radius: 50px; font-size: 0.7rem; font-weight: 600; background: #1a2c3e; color: #9bb8d0; }
+        .badge.done { background: #0b5e42; color: #a7f0d0; }
+        .timeline-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin: 8px 0;
+            background: #030a12;
+            padding: 8px 12px;
+            border-radius: 28px;
+        }
+        .date-field {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            background: #ffffff;
+            padding: 5px 12px;
+            border-radius: 32px;
+            border: 1px solid #3a6b8f;
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: #0a1a2a;
+        }
+        .date-field i { font-size: 0.8rem; color: #1e4a76; }
+        .date-input {
+            border: none;
+            background: transparent;
+            font-size: 0.85rem;
+            width: 115px;
+            cursor: pointer;
+            color: #0c2a3f;
+            font-weight: 600;
+            padding: 2px 2px;
+        }
+        .date-input:focus { outline: none; border-bottom: 2px solid #0ff; background: transparent; color: #0a1a2a; }
+        .date-input:disabled { background: transparent; color: #4a6a85; }
+        .delay-warning {
+            background: #7f1a1a90;
+            color: #ffb4a2;
+            padding: 4px 14px;
+            border-radius: 40px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            border-left: 3px solid #f97316;
+            animation: pulseRed 1s infinite;
+        }
+        @keyframes pulseRed {
+            0% { box-shadow: 0 0 0 0 #f9731680; }
+            70% { box-shadow: 0 0 0 6px #f9731600; }
+            100% { box-shadow: 0 0 0 0 #f9731600; }
+        }
+        .on-time-badge { background: #06566660; color: #9ceeff; padding: 4px 14px; border-radius: 40px; font-size: 0.8rem; font-weight: 600; }
+        .deliverable-area {
+            margin-top: 8px;
+            display: flex;
+            flex-wrap: nowrap;
+            align-items: center;
+            justify-content: space-between;
+            border-top: 1px dashed #2d4a6e;
+            padding-top: 7px;
+            gap: 8px;
+        }
+        .file-list {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            overflow-y: auto;
+            flex: 1;
+            max-height: 150px;
+            padding: 2px;
+            scrollbar-width: thin;
+        }
+        .file-list::-webkit-scrollbar { width: 4px; }
+        .file-list::-webkit-scrollbar-thumb { background: #0ff; border-radius: 4px; }
+        .compact-file-row {
+            background: #0f1a2c;
+            border-radius: 18px;
+            padding: 4px 8px;
+            margin: 2px 0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            border: 1px solid #2a4c6e;
+            transition: all 0.15s;
+        }
+        .compact-file-row:hover {
+            background: #162943;
+            border-color: #0ff;
+        }
+        .file-name-small {
+            font-size: 0.7rem;
+            color: #8dd0ff;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 120px;
+            flex-shrink: 1;
+        }
+        .file-actions {
+            display: flex;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+        .icon-btn-sm {
+            background: #1e2a3e;
+            border: none;
+            color: #9ceeff;
+            font-size: 0.65rem;
+            padding: 3px 8px;
+            border-radius: 20px;
+            cursor: pointer;
+            transition: 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .icon-btn-sm i { font-size: 0.65rem; }
+        .icon-btn-sm:hover {
+            background: #0e6b8c;
+            color: white;
+            transform: scale(0.98);
+        }
+        .upload-btn-sm {
+            background: #111c2a;
+            border: 1px solid #0ff;
+            border-radius: 26px;
+            padding: 4px 10px;
+            font-size: 0.7rem;
+            cursor: pointer;
+            color: #b9e2ff;
+            transition: 0.2s;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        .upload-btn-sm:hover { background: #0ff3; box-shadow: 0 0 8px #0ff; }
+        .toolbar {
+            border-radius: 48px;
+            padding: 0.7rem 1.5rem;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            gap: 12px;
+            margin-top: 1.5rem;
+            background: #0f172ad9;
+            border: 1px solid #2c5778;
+        }
+        .btn {
+            border: none;
+            padding: 0.5rem 1.2rem;
+            border-radius: 34px;
+            font-weight: 600;
+            font-size: 0.8rem;
+            cursor: pointer;
+            background: #0e1a28;
+            color: #ccf0ff;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: 0.2s;
+            border: 1px solid #2d4a6e;
+        }
+        .btn-primary { background: #0e6b8c; border: none; box-shadow: 0 0 8px #0ff; }
+        .btn-primary:hover { background: #1f8ab0; transform: scale(0.97); }
+        .btn:hover { background: #1e2a3e; border-color: #0ff; transform: translateY(-1px); }
+        .btn-save { background: #10b981; border-color: #10b981; color: white; font-weight: bold; margin-left: 8px; }
+        .btn-save:hover { background: #059669; transform: scale(1.02); }
+        .footer { text-align: center; margin-top: 1.8rem; font-size: 0.7rem; color: #6f9bc0; }
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(12px);
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+        .modal-card {
+            background: #0f172ae0;
+            border-radius: 32px;
+            max-width: 500px;
+            width: 90%;
+            padding: 1.5rem;
+            border: 1px solid #0ff;
+            box-shadow: 0 0 30px #0ff2;
+        }
+        .modal-card h3 { color: #9ceeff; }
+        .close-modal-btn { float: right; font-size: 1.4rem; cursor: pointer; color: #8aaec0; }
+        ::-webkit-scrollbar { width: 5px; background: #0e1a28; }
+        ::-webkit-scrollbar-thumb { background: #0ff; border-radius: 10px; }
+        .password-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.75);
+            backdrop-filter: blur(8px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+        }
+        .password-dialog {
+            background: #0f172ae0;
+            border-radius: 32px;
+            padding: 2rem 1.8rem;
+            border: 1px solid #0ff;
+            box-shadow: 0 0 40px rgba(0, 255, 255, 0.3);
+            width: 340px;
+            text-align: center;
+        }
+        .password-dialog h3 { color: #9ceeff; margin-bottom: 1rem; font-size: 1.2rem; }
+        .password-dialog input {
+            width: 100%;
+            padding: 12px;
+            border-radius: 40px;
+            border: 1px solid #0ff;
+            background: #1e2a3e;
+            color: white;
+            font-size: 1rem;
+            margin-bottom: 1.2rem;
+            outline: none;
+            text-align: center;
+        }
+        .password-dialog input:focus { border-color: #0ff; box-shadow: 0 0 8px #0ff; }
+        .password-dialog button {
+            padding: 8px 24px;
+            border-radius: 40px;
+            background: #0e6b8c;
+            border: none;
+            color: white;
+            cursor: pointer;
+            font-weight: bold;
+            margin: 0 8px;
+            transition: 0.2s;
+        }
+        .password-dialog button:hover { background: #1f8ab0; transform: scale(1.02); }
+        .error-msg { color: #ffb4a2; font-size: 0.8rem; margin-top: 8px; }
+        .preview-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(12px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 3000;
+        }
+        .preview-content {
+            background: #0f172ae0;
+            border-radius: 32px;
+            width: 90%;
+            max-width: 1100px;
+            max-height: 85vh;
+            display: flex;
+            flex-direction: column;
+            border: 1px solid #0ff;
+            box-shadow: 0 0 40px rgba(0, 255, 255, 0.3);
+        }
+        .preview-header {
+            padding: 1rem 1.5rem;
+            border-bottom: 1px solid #0ff3;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .preview-header h3 { color: #9ceeff; font-size: 1rem; }
+        .preview-close { background: none; border: none; color: #8aaec0; font-size: 1.5rem; cursor: pointer; transition: 0.2s; }
+        .preview-close:hover { color: #0ff; }
+        .fullscreen-btn { background: none; border: none; color: #8aaec0; font-size: 1.2rem; cursor: pointer; margin-right: 15px; transition: 0.2s; }
+        .fullscreen-btn:hover { color: #0ff; }
+        .preview-body { flex: 1; overflow: auto; padding: 1.5rem; min-height: 300px; }
+        .preview-body img, .preview-body video, .preview-body audio { max-width: 100%; max-height: 60vh; display: block; margin: 0 auto; }
+        .preview-body iframe { width: 100%; height: 60vh; border: none; background: white; border-radius: 8px; }
+        .text-preview { background: #1e2a3e; padding: 1rem; border-radius: 16px; color: #e0f2fe; white-space: pre-wrap; word-break: break-all; font-family: monospace; max-height: 60vh; overflow: auto; }
+        .doc-preview, .pptx-preview { background: #ffffff; border-radius: 12px; padding: 1.5rem; color: #1a2c3e; font-family: 'Inter', sans-serif; max-height: 60vh; overflow: auto; }
+        .excel-preview { overflow-x: auto; background: #ffffff; border-radius: 12px; padding: 1rem; }
+        .excel-preview table { border-collapse: collapse; width: 100%; color: #1a2c3e; font-size: 12px; }
+        .excel-preview th, .excel-preview td { border: 1px solid #cbd5e1; padding: 6px 10px; text-align: left; white-space: nowrap; }
+        .excel-preview th { background: #e2e8f0; font-weight: 600; }
+        .unsupported { text-align: center; color: #ffb4a2; padding: 2rem; }
+        .deliverable-file-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 0;
+            border-bottom: 1px solid #2c5778;
+        }
+        .deliverable-file-info {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .pptx-slide { border-bottom: 1px solid #e2e8f0; margin-bottom: 20px; padding-bottom: 16px; }
+        .pptx-slide-title { font-weight: 700; font-size: 1rem; margin-bottom: 8px; color: #0b5e42; }
+        .modal-file-item {
+            background: #0f1a2c;
+            border-radius: 20px;
+            padding: 6px 12px;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+        .modal-file-info { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; flex: 1; }
+        .modal-file-name { font-size: 0.75rem; color: #9ad4ff; word-break: break-all; }
+    </style>
+</head>
+<body>
+<div class="dashboard">
+    <div class="header">
+        <div class="title">
+            <h1><i class="fas fa-microchip"></i> 扣子AI智选 · 项目中枢</h1>
+            <p>物料智能选型 & BOM评审替代 | 状态标识居中</p>
+        </div>
+        <div class="status-badge"><i class="fas fa-sync-alt"></i> 实时同步 | 延期红色警示</div>
+    </div>
+
+    <div class="metric-grid" id="metricGrid"></div>
+    <div class="stats-container" id="statsContainer"></div>
+
+    <div class="tech-card gantt-section">
+        <div class="gantt-header">
+            <h3><i class="fas fa-chart-gantt"></i> 开发进度甘特图 · 红色表示延期</h3>
+            <div class="gantt-legend">
+                <span><i class="fas fa-arrow-right legend-icon legend-blue"></i> 进行中</span>
+                <span><i class="fas fa-arrow-right legend-icon legend-green"></i> 已完成</span>
+                <span><i class="fas fa-arrow-right legend-icon legend-red"></i> 延期未完成</span>
+                <span><i class="fas fa-arrow-right legend-icon legend-gray"></i> 未启动</span>
+                <span><i class="fas fa-arrow-right legend-icon legend-orange"></i> 阶段标题</span>
+            </div>
+        </div>
+        <div class="phase-filter" id="phaseFilterContainer"></div>
+        <div id="ganttWrapper" style="overflow-x: auto;"><svg id="ganttSvg" class="gantt-svg" width="100%" height="100%"></svg></div>
+        <div style="font-size:0.7rem; margin-top: 8px; text-align:center; color:#6f9bc0;"><i class="fas fa-arrows-alt-h"></i> 左右滑动查看完整时间轴 | 状态标识居中显示</div>
+    </div>
+
+    <div class="phases-grid" id="phasesContainer"></div>
+
+    <div class="tech-card toolbar">
+        <div><button class="btn" id="resetAllBtn"><i class="fas fa-history"></i> 重置全部任务</button><button class="btn" id="completeAllBtn"><i class="fas fa-check-double"></i> 全部完成</button></div>
+        <div><button class="btn btn-primary" id="exportBackupBtn"><i class="fas fa-download"></i> 备份(含交付件)</button><button class="btn" id="importBackupBtn"><i class="fas fa-upload"></i> 恢复备份</button><input type="file" id="importFile" style="display:none;"></div>
+        <div><button class="btn btn-save" id="saveAllBtn"><i class="fas fa-save"></i> 💾 保存所有更改</button></div>
+    </div>
+    <div class="footer"><i class="fas fa-microchip"></i> 支持手动修改起止/实际日期 → 甘特图自动刷新 | 修改后请点击【保存所有更改】持久化（需密码验证）</div>
+</div>
+
+<div id="previewModal" class="modal">
+    <div class="modal-card">
+        <span id="closeModalBtn" class="close-modal-btn">&times;</span>
+        <h3><i class="fas fa-paperclip"></i> 交付件管理</h3>
+        <div id="modalFileList" style="max-height:300px; overflow-y:auto; margin:1rem 0;"></div>
+        <div style="display:flex; gap:12px; justify-content:flex-end;"><button id="modalUploadBtn" class="btn">上传文件</button><button id="modalCloseBtn" class="btn">关闭</button></div>
+    </div>
+</div>
+
+<script>
+    // ================= 项目定义 =================
+    const SAVE_PASSWORD = "123";
+    
+    const MASTER_PHASES = [
+        { id: "phase1", name: "调研及数据准备", icon: "fas fa-database", tasks: [
+            { id: "p1t1", name: "选择扣子+物料方案", completed: false, deliverables: [], startDate: "2026-05-20", planDate: "2026-06-05", actualDate: null },
+            { id: "p1t2", name: "扣子账号建设+环境配置", completed: false, deliverables: [], startDate: "2026-06-01", planDate: "2026-06-10", actualDate: null },
+            { id: "p1t3", name: "关键参数抽取 (物料属性)", completed: false, deliverables: [], startDate: "2026-06-05", planDate: "2026-06-15", actualDate: null },
+            { id: "p1t4", name: "物料数据清洗+标注", completed: false, deliverables: [], startDate: "2026-06-16", planDate: "2026-07-10", actualDate: null },
+            { id: "p1t5", name: "数据冻结版本", completed: false, deliverables: [], startDate: "2026-07-11", planDate: "2026-07-30", actualDate: null }
+        ]},
+        { id: "phase2", name: "智能体设计阶段", icon: "fas fa-robot", tasks: [
+            { id: "p2t1", name: "扣子智能体主流程搭建", completed: false, deliverables: [], startDate: "2026-06-15", planDate: "2026-08-01", actualDate: null },
+            { id: "p2t2", name: "关键参数搜寻+匹配+选优规则", completed: false, deliverables: [], startDate: "2026-07-20", planDate: "2026-08-10", actualDate: null },
+            { id: "p2t3", name: "单元测试与黄金案例验证", completed: false, deliverables: [], startDate: "2026-08-02", planDate: "2026-08-15", actualDate: null }
+        ]},
+        { id: "phase3", name: "测试验证阶段", icon: "fas fa-vial", tasks: [
+            { id: "p3t1", name: "线下试跑选型效果 (离线测试)", completed: false, deliverables: [], startDate: "2026-08-16", planDate: "2026-09-15", actualDate: null },
+            { id: "p3t2", name: "试跑BOM评审替代功能", completed: false, deliverables: [], startDate: "2026-09-01", planDate: "2026-10-01", actualDate: null },
+            { id: "p3t3", name: "CE随机试跑验证 (UAT)", completed: false, deliverables: [], startDate: "2026-09-20", planDate: "2026-10-10", actualDate: null },
+            { id: "p3t4", name: "封版智能体", completed: false, deliverables: [], startDate: "2026-10-11", planDate: "2026-10-20", actualDate: null }
+        ]},
+        { id: "phase4", name: "部署与集成", icon: "fas fa-cloud-upload-alt", tasks: [
+            { id: "p4t1", name: "与IT沟通部署方案 (接口/架构)", completed: false, deliverables: [], startDate: "2026-10-01", planDate: "2026-10-30", actualDate: null },
+            { id: "p4t2", name: "本地化部署方案确认", completed: false, deliverables: [], startDate: "2026-11-01", planDate: "2026-11-20", actualDate: null },
+            { id: "p4t3", name: "PLM挂网对接+联调", completed: false, deliverables: [], startDate: "2026-11-15", planDate: "2026-12-15", actualDate: null },
+            { id: "p4t4", name: "正式上线+用户操作手册", completed: false, deliverables: [], startDate: "2026-12-16", planDate: "2026-12-20", actualDate: null }
+        ]}
+    ];
+
+    let appData = { phases: [] };
+    let barChart = null;
+    let overallChart = null;
+    let phasePieCharts = {};
+    let selectedPhaseIds = new Set(MASTER_PHASES.map(p => p.id));
+    let pendingData = null;
+    let hasPendingChanges = false;
+
+    function formatChineseDate(dateStr) {
+        if (!dateStr) return '';
+        var parts = dateStr.split('-');
+        if (parts.length !== 3) return dateStr;
+        var month = parseInt(parts[1], 10);
+        var day = parseInt(parts[2], 10);
+        return month + '月' + day + '日';
+    }
+
+    function getTaskStatus(task, todayStr) {
+        if (task.completed) return 'completed';
+        if (task.startDate && task.startDate > todayStr) return 'notStarted';
+        if (task.planDate && task.planDate < todayStr) return 'delayed';
+        return 'inProgress';
+    }
+
+    function savePhaseFilterState() {
+        localStorage.setItem("coze_project_phase_filter", JSON.stringify({ selectedPhaseIds: Array.from(selectedPhaseIds) }));
+    }
+
+    function loadPhaseFilterState() {
+        const saved = localStorage.getItem("coze_project_phase_filter");
+        if (saved) {
+            try {
+                const parsed = JSON.parse(saved);
+                if (parsed.selectedPhaseIds && Array.isArray(parsed.selectedPhaseIds)) {
+                    selectedPhaseIds.clear();
+                    parsed.selectedPhaseIds.forEach(id => selectedPhaseIds.add(id));
+                }
+            } catch(e) {}
+        }
+    }
+
+    function loadData() {
+        const saved = localStorage.getItem("coze_project_v30");
+        if (saved) {
+            try {
+                const parsed = JSON.parse(saved);
+                if (parsed.phases && parsed.phases.length === MASTER_PHASES.length) {
+                    appData.phases = parsed.phases;
+                    pendingData = JSON.parse(JSON.stringify(appData.phases));
+                    return;
+                }
+            } catch(e) {}
+        }
+        appData.phases = MASTER_PHASES.map(ph => ({ ...ph, tasks: ph.tasks.map(t => ({ ...t, deliverables: [] })) }));
+        pendingData = JSON.parse(JSON.stringify(appData.phases));
+    }
+    
+    function showPasswordModal(onSuccess) {
+        const overlay = document.createElement('div');
+        overlay.className = 'password-overlay';
+        overlay.innerHTML = `
+            <div class="password-dialog">
+                <h3><i class="fas fa-lock"></i> 输入保存密码</h3>
+                <input type="password" id="savePasswordInput" placeholder="请输入密码" autocomplete="off">
+                <div>
+                    <button id="pwdConfirmBtn">确认</button>
+                    <button id="pwdCancelBtn">取消</button>
+                </div>
+                <div id="pwdErrorMsg" class="error-msg"></div>
+            </div>
+        `;
+        document.body.appendChild(overlay);
+        
+        const input = overlay.querySelector('#savePasswordInput');
+        const confirmBtn = overlay.querySelector('#pwdConfirmBtn');
+        const cancelBtn = overlay.querySelector('#pwdCancelBtn');
+        const errorMsg = overlay.querySelector('#pwdErrorMsg');
+        
+        const closeModal = () => overlay.remove();
+        
+        const checkPassword = () => {
+            if (input.value === SAVE_PASSWORD) {
+                closeModal();
+                onSuccess();
+            } else {
+                errorMsg.textContent = '密码错误，请重试';
+                input.value = '';
+                input.focus();
+            }
+        };
+        
+        confirmBtn.onclick = checkPassword;
+        cancelBtn.onclick = closeModal;
+        input.onkeypress = (e) => { if (e.key === 'Enter') checkPassword(); };
+        input.focus();
+    }
+    
+    function saveToStorageWithPassword() {
+        showPasswordModal(() => {
+            if (pendingData) {
+                appData.phases = JSON.parse(JSON.stringify(pendingData));
+                localStorage.setItem("coze_project_v30", JSON.stringify({ phases: appData.phases }));
+                savePhaseFilterState();
+                hasPendingChanges = false;
+                fullRefresh();
+                alert("✅ 所有更改（包括聚焦阶段勾选状态）已保存成功！");
+            }
+        });
+    }
+    
+    function applyPendingChanges() {
+        if (pendingData) {
+            appData.phases = JSON.parse(JSON.stringify(pendingData));
+            fullRefresh();
+        }
+    }
+
+    function getStats() {
+        let total = 0, comp = 0, deliv = 0, over = 0;
+        const phaseStats = [];
+        const today = new Date().toISOString().slice(0,10);
+        for (let ph of appData.phases) {
+            let pTotal = ph.tasks.length, pComp = 0, pDel = 0;
+            for (let t of ph.tasks) {
+                if (t.completed) pComp++;
+                if (t.deliverables) pDel += t.deliverables.length;
+                deliv += t.deliverables?.length || 0;
+                if (!t.completed && t.planDate && t.planDate < today) over++;
+            }
+            total += pTotal; comp += pComp;
+            phaseStats.push({ id: ph.id, name: ph.name, total: pTotal, completed: pComp, percent: pTotal ? (pComp / pTotal) * 100 : 0 });
+        }
+        return { total, comp, overall: total ? (comp / total) * 100 : 0, deliv, over, phaseStats };
+    }
+
+    function updateMetrics() {
+        const s = getStats();
+        document.getElementById('metricGrid').innerHTML = `
+            <div class="metric-card"><div class="metric-icon"><i class="fas fa-tasks" style="color: #0ff;"></i></div><div class="metric-value">${s.total}</div><div class="metric-label">总任务数</div><div class="metric-sub">覆盖4阶段</div></div>
+            <div class="metric-card"><div class="metric-icon"><i class="fas fa-check-circle" style="color: #0ff;"></i></div><div class="metric-value">${s.comp}</div><div class="metric-label">已完成</div><div class="metric-sub">${Math.round(s.overall)}% 完成率</div></div>
+            <div class="metric-card"><div class="metric-icon"><i class="fas fa-hourglass-half" style="color: #0ff;"></i></div><div class="metric-value">${s.over}</div><div class="metric-label">延期任务</div><div class="metric-sub">超计划未闭环</div></div>
+            <div class="metric-card"><div class="metric-icon"><i class="fas fa-paperclip" style="color: #0ff;"></i></div><div class="metric-value">${s.deliv}</div><div class="metric-label">交付件数</div><div class="metric-sub">可追溯文档</div></div>`;
+    }
+
+    function toggleFullscreen(element) {
+        if (!document.fullscreenElement) {
+            element.requestFullscreen().catch(err => { console.log(`全屏错误: ${err.message}`); });
+        } else {
+            document.exitFullscreen();
+        }
+    }
+
+    async function previewFile(dataUrl, fileName) {
+        const previewOverlay = document.createElement('div');
+        previewOverlay.className = 'preview-modal';
+        
+        const fileExt = fileName.split('.').pop().toLowerCase();
+        const imageExts = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'bmp'];
+        const videoExts = ['mp4', 'webm', 'ogg', 'mov'];
+        const audioExts = ['mp3', 'wav', 'ogg', 'm4a'];
+        const textExts = ['txt', 'json', 'js', 'css', 'html', 'xml', 'md'];
+        const pdfExts = ['pdf'];
+        const excelExts = ['xls', 'xlsx', 'xlsm', 'csv'];
+        const wordExts = ['doc', 'docx'];
+        
+        let previewContent = '';
+        let needAsyncLoad = false;
+        
+        if (imageExts.includes(fileExt)) {
+            previewContent = `<img src="${dataUrl}" alt="${escapeHtml(fileName)}" style="max-width:100%; max-height:60vh; margin:0 auto; display:block;">`;
+        } else if (videoExts.includes(fileExt)) {
+            previewContent = `<video controls style="max-width:100%; max-height:60vh; margin:0 auto; display:block;"><source src="${dataUrl}" type="video/${fileExt}">您的浏览器不支持视频播放</video>`;
+        } else if (audioExts.includes(fileExt)) {
+            previewContent = `<audio controls style="width:100%; margin:1rem 0;"><source src="${dataUrl}" type="audio/${fileExt}">您的浏览器不支持音频播放</audio>`;
+        } else if (pdfExts.includes(fileExt)) {
+            previewContent = `<iframe src="${dataUrl}" style="width:100%; height:60vh; border:none; border-radius:8px;"></iframe>`;
+        } else if (excelExts.includes(fileExt)) {
+            needAsyncLoad = true;
+            previewContent = `<div class="excel-preview"><div style="text-align:center; padding:2rem;"><i class="fas fa-spinner fa-spin"></i> 正在解析Excel文件...</div></div>`;
+            setTimeout(() => {
+                try {
+                    const base64Data = dataUrl.split(',')[1];
+                    const binaryData = atob(base64Data);
+                    const len = binaryData.length;
+                    const bytes = new Uint8Array(len);
+                    for (let i = 0; i < len; i++) bytes[i] = binaryData.charCodeAt(i);
+                    const workbook = XLSX.read(bytes, { type: 'array' });
+                    const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+                    const htmlTable = XLSX.utils.sheet_to_html(firstSheet, { editable: false });
+                    const excelDiv = previewOverlay.querySelector('.excel-preview');
+                    if (excelDiv) {
+                        excelDiv.innerHTML = htmlTable || '<div style="padding:1rem; text-align:center;">该Excel文件为空或无法解析</div>';
+                        const table = excelDiv.querySelector('table');
+                        if (table) {
+                            table.style.borderCollapse = 'collapse';
+                            table.style.width = '100%';
+                            table.style.fontSize = '12px';
+                            const ths = table.querySelectorAll('th');
+                            ths.forEach(th => { th.style.background = '#e2e8f0'; th.style.padding = '6px 10px'; th.style.border = '1px solid #cbd5e1'; });
+                            const tds = table.querySelectorAll('td');
+                            tds.forEach(td => { td.style.padding = '6px 10px'; td.style.border = '1px solid #cbd5e1'; });
+                        }
+                    }
+                } catch(e) {
+                    const excelDiv = previewOverlay.querySelector('.excel-preview');
+                    if (excelDiv) excelDiv.innerHTML = `<div class="unsupported">解析Excel失败: ${e.message}</div>`;
+                }
+            }, 100);
+        } else if (wordExts.includes(fileExt)) {
+            needAsyncLoad = true;
+            previewContent = `<div class="doc-preview"><div style="text-align:center; padding:2rem;"><i class="fas fa-spinner fa-spin"></i> 正在解析Word文档，请稍候...</div></div>`;
+            setTimeout(async () => {
+                try {
+                    const base64Data = dataUrl.split(',')[1];
+                    const binaryString = atob(base64Data);
+                    const len = binaryString.length;
+                    const bytes = new Uint8Array(len);
+                    for (let i = 0; i < len; i++) bytes[i] = binaryString.charCodeAt(i);
+                    if (fileExt === 'docx') {
+                        const result = await mammoth.convertToHtml({ arrayBuffer: bytes.buffer });
+                        const docDiv = previewOverlay.querySelector('.doc-preview');
+                        if (docDiv) {
+                            let htmlContent = result.value || '<div style="padding:1rem; text-align:center;">该Word文档内容为空</div>';
+                            docDiv.innerHTML = htmlContent;
+                        }
+                    } else {
+                        const docDiv = previewOverlay.querySelector('.doc-preview');
+                        if (docDiv) docDiv.innerHTML = `<div class="unsupported">暂不支持旧版 .doc 格式在线预览，请下载后使用 Word 打开查看完整内容</div>`;
+                    }
+                } catch(e) {
+                    const docDiv = previewOverlay.querySelector('.doc-preview');
+                    if (docDiv) docDiv.innerHTML = `<div class="unsupported">Word解析失败: ${e.message}，请下载后查看</div>`;
+                }
+            }, 100);
+        } else if (fileExt === 'pptx') {
+            needAsyncLoad = true;
+            previewContent = `<div class="pptx-preview"><div style="text-align:center; padding:2rem;"><i class="fas fa-spinner fa-spin"></i> 正在解析PPT文档，请稍候...</div></div>`;
+            setTimeout(() => {
+                try {
+                    const base64Data = dataUrl.split(',')[1];
+                    const binaryString = atob(base64Data);
+                    const len = binaryString.length;
+                    const buffer = new Uint8Array(len);
+                    for (let i = 0; i < len; i++) buffer[i] = binaryString.charCodeAt(i);
+                    JSZip.loadAsync(buffer).then(async zip => {
+                        const pptx = new window.PptxJS();
+                        await pptx.load(zip);
+                        let htmlOutput = '<div class="pptx-container">';
+                        for (let i = 0; i < pptx.slides.length; i++) {
+                            const slide = pptx.slides[i];
+                            htmlOutput += `<div class="pptx-slide"><div class="pptx-slide-title">幻灯片 ${i+1}</div><div>${slide.innerHTML || '无内容'}</div></div>`;
+                        }
+                        htmlOutput += '</div>';
+                        const previewDiv = previewOverlay.querySelector('.pptx-preview');
+                        if (previewDiv) previewDiv.innerHTML = htmlOutput || '<div>PPT内容为空</div>';
+                    }).catch(err => {
+                        const previewDiv = previewOverlay.querySelector('.pptx-preview');
+                        if (previewDiv) previewDiv.innerHTML = `<div class="unsupported">PPTX解析失败: ${err.message}</div>`;
+                    });
+                } catch(e) {
+                    const previewDiv = previewOverlay.querySelector('.pptx-preview');
+                    if (previewDiv) previewDiv.innerHTML = `<div class="unsupported">PPTX解析异常: ${e.message}</div>`;
+                }
+            }, 100);
+        } else if (textExts.includes(fileExt)) {
+            needAsyncLoad = true;
+            previewContent = `<div class="text-preview">加载中...</div>`;
+            fetch(dataUrl).then(res => res.text()).then(text => {
+                const textDiv = previewOverlay.querySelector('.text-preview');
+                if (textDiv) textDiv.textContent = text;
+            }).catch(() => {
+                const textDiv = previewOverlay.querySelector('.text-preview');
+                if (textDiv) textDiv.innerHTML = '<div class="unsupported">文件内容加载失败</div>';
+            });
+        } else {
+            previewContent = `<div class="unsupported"><i class="fas fa-file-alt"></i> 该文件类型不支持在线预览，请下载后查看<br>文件名: ${escapeHtml(fileName)}</div>`;
+        }
+        
+        if (!needAsyncLoad) {
+            previewOverlay.innerHTML = `
+                <div class="preview-content">
+                    <div class="preview-header">
+                        <h3><i class="fas fa-eye"></i> 文件预览 - ${escapeHtml(fileName)}</h3>
+                        <div>
+                            <button class="fullscreen-btn" title="全屏预览"><i class="fas fa-expand"></i></button>
+                            <button class="preview-close">&times;</button>
+                        </div>
+                    </div>
+                    <div class="preview-body">
+                        ${previewContent}
+                    </div>
+                </div>
+            `;
+        } else {
+            previewOverlay.innerHTML = `
+                <div class="preview-content">
+                    <div class="preview-header">
+                        <h3><i class="fas fa-eye"></i> 文件预览 - ${escapeHtml(fileName)}</h3>
+                        <div>
+                            <button class="fullscreen-btn" title="全屏预览"><i class="fas fa-expand"></i></button>
+                            <button class="preview-close">&times;</button>
+                        </div>
+                    </div>
+                    <div class="preview-body">
+                        ${previewContent}
+                    </div>
+                </div>
+            `;
+        }
+        
+        document.body.appendChild(previewOverlay);
+        const closeBtn = previewOverlay.querySelector('.preview-close');
+        const fullscreenBtn = previewOverlay.querySelector('.fullscreen-btn');
+        const previewContentElem = previewOverlay.querySelector('.preview-content');
+        const closePreview = () => previewOverlay.remove();
+        closeBtn.onclick = closePreview;
+        fullscreenBtn.onclick = () => toggleFullscreen(previewContentElem);
+        previewOverlay.onclick = (e) => { if (e.target === previewOverlay) closePreview(); };
+    }
+
+    function renderFileTags(d) {
+        if (!d?.length) return '<span class="deliverable-count" style="font-size:0.7rem; color:#6f9bc0;">暂无交付件</span>';
+        return d.map((f, idx) => `
+            <div class="compact-file-row">
+                <span class="file-name-small" title="${escapeHtml(f.name)}">📄 ${escapeHtml(f.name.length > 22 ? f.name.slice(0,20)+'...' : f.name)}</span>
+                <div class="file-actions">
+                    <button class="icon-btn-sm preview-file-btn" data-url="${f.dataUrl}" data-name="${escapeHtml(f.name)}"><i class="fas fa-eye"></i> 预览</button>
+                    <a href="${f.dataUrl}" download="${escapeHtml(f.name)}" class="icon-btn-sm" style="text-decoration:none;"><i class="fas fa-download"></i> 下载</a>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    function openDeliverable(pid, tid) {
+        const modal = document.getElementById('previewModal'), fileDiv = document.getElementById('modalFileList');
+        const refresh = () => {
+            let t = pendingData?.find(p => p.id === pid)?.tasks.find(tk => tk.id === tid);
+            if (!t) return;
+            let d = t.deliverables || [];
+            if (!d.length) { fileDiv.innerHTML = '<div style="padding:12px;text-align:center;">📎 暂无交付件，点击上传</div>'; return; }
+            fileDiv.innerHTML = d.map((f, idx) => `
+                <div class="modal-file-item">
+                    <div class="modal-file-info">
+                        <i class="fas fa-file-alt" style="color:#9ad4ff;"></i>
+                        <span style="color:#9ad4ff; font-size:0.75rem;">${escapeHtml(f.name)}</span>
+                        <button class="preview-inline-btn" data-url="${f.dataUrl}" data-name="${escapeHtml(f.name)}" style="background:#0e6b8c; border:none; color:white; padding:4px 12px; border-radius:20px; cursor:pointer; font-size:0.7rem;"><i class="fas fa-eye"></i> 预览</button>
+                        <a href="${f.dataUrl}" download="${escapeHtml(f.name)}" style="background:#1e2a3e; border:1px solid #0ff3; color:#9ad4ff; padding:4px 12px; border-radius:20px; text-decoration:none; font-size:0.7rem;"><i class="fas fa-download"></i> 下载</a>
+                    </div>
+                    <button class="del-file" data-idx="${idx}" style="background:none;border:none;color:#f97316;cursor:pointer; font-size:1rem;"><i class="fas fa-trash-alt"></i></button>
+                </div>
+            `).join('');
+            document.querySelectorAll('.preview-inline-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const url = btn.dataset.url;
+                    const name = btn.dataset.name;
+                    previewFile(url, name);
+                });
+            });
+            document.querySelectorAll('.del-file').forEach(btn => btn.addEventListener('click', () => { t.deliverables.splice(parseInt(btn.dataset.idx), 1); hasPendingChanges = true; refresh(); applyPendingChanges(); }));
+        };
+        refresh();
+        modal.style.display = 'flex';
+        document.getElementById('modalUploadBtn').onclick = () => {
+            let inp = document.createElement('input'); inp.type = 'file';
+            inp.onchange = e => {
+                let f = e.target.files[0];
+                if (f) {
+                    let rd = new FileReader();
+                    rd.onload = ev => {
+                        let cur = pendingData?.find(p => p.id === pid)?.tasks.find(tk => tk.id === tid);
+                        if (cur) { if (!cur.deliverables) cur.deliverables = []; cur.deliverables.push({ name: f.name, dataUrl: ev.target.result }); hasPendingChanges = true; refresh(); applyPendingChanges(); }
+                    };
+                    rd.readAsDataURL(f);
+                }
+            };
+            inp.click();
+        };
+        let close = () => modal.style.display = 'none';
+        document.getElementById('closeModalBtn').onclick = close; document.getElementById('modalCloseBtn').onclick = close;
+    }
+
+    function attachEvents() {
+        document.querySelectorAll('.task-check').forEach(cb => cb.addEventListener('change', e => {
+            let pid = cb.dataset.phase, tid = cb.dataset.task;
+            updatePendingData(pid, tid, { completed: cb.checked, actualDate: cb.checked ? new Date().toISOString().slice(0,10) : null });
+        }));
+        document.querySelectorAll('.start-date').forEach(inp => inp.addEventListener('change', e => {
+            updatePendingData(inp.dataset.phase, inp.dataset.task, { startDate: inp.value });
+        }));
+        document.querySelectorAll('.plan-date').forEach(inp => inp.addEventListener('change', e => {
+            updatePendingData(inp.dataset.phase, inp.dataset.task, { planDate: inp.value });
+        }));
+        document.querySelectorAll('.actual-date').forEach(inp => inp.addEventListener('change', e => {
+            updatePendingData(inp.dataset.phase, inp.dataset.task, { actualDate: inp.value });
+        }));
+        document.querySelectorAll('.phase-reset').forEach(btn => btn.addEventListener('click', e => {
+            let pid = btn.dataset.phaseId;
+            if (confirm('重置该阶段所有任务（暂存）？')) {
+                let phase = pendingData.find(p => p.id === pid);
+                if (phase) { phase.tasks.forEach(t => { t.completed = false; t.actualDate = null; }); hasPendingChanges = true; applyPendingChanges(); }
+            }
+        }));
+        document.querySelectorAll('.upload-btn-sm').forEach(btn => btn.addEventListener('click', e => { openDeliverable(btn.dataset.phase, btn.dataset.task); }));
+        document.querySelectorAll('.preview-file-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const url = btn.dataset.url;
+                const name = btn.dataset.name;
+                previewFile(url, name);
+            });
+        });
+    }
+
+    function renderStatsRow() {
+        const container = document.getElementById('statsContainer');
+        const { total, comp, deliv, over, phaseStats: stats } = getStats();
+        const overallPercent = total ? Math.round((comp / total) * 100) : 0;
+        
+        const phaseStatsData = [];
+        for (let ph of appData.phases) {
+            let pTotal = ph.tasks.length, pComp = 0;
+            let pInProgress = 0, pDelayed = 0, pNotStarted = 0;
+            const todayStr = new Date().toISOString().slice(0,10);
+            for (let t of ph.tasks) {
+                if (t.completed) {
+                    pComp++;
+                } else {
+                    const status = getTaskStatus(t, todayStr);
+                    if (status === 'delayed') pDelayed++;
+                    else if (status === 'notStarted') pNotStarted++;
+                    else pInProgress++;
+                }
+            }
+            phaseStatsData.push({ 
+                id: ph.id, name: ph.name, total: pTotal, completed: pComp,
+                inProgress: pInProgress, delayed: pDelayed, notStarted: pNotStarted,
+                percent: pTotal ? (pComp / pTotal) * 100 : 0 
+            });
+        }
+        
+        const orderedPhases = [
+            { id: "phase1", name: "调研及数据准备", icon: "fa-database" },
+            { id: "phase2", name: "智能体设计阶段", icon: "fa-robot" },
+            { id: "phase3", name: "测试验证阶段", icon: "fa-vial" },
+            { id: "phase4", name: "部署与集成", icon: "fa-cloud-upload-alt" }
+        ];
+        
+        let completedCount = 0, inProgressCount = 0, delayedCount = 0, notStartedCount = 0;
+        const todayStr = new Date().toISOString().slice(0,10);
+        for (let ph of appData.phases) {
+            for (let t of ph.tasks) {
+                if (t.completed) completedCount++;
+                else {
+                    const status = getTaskStatus(t, todayStr);
+                    if (status === 'delayed') delayedCount++;
+                    else if (status === 'notStarted') notStartedCount++;
+                    else inProgressCount++;
+                }
+            }
+        }
+        
+        let overallHtml = `<div class="overall-card">
+                            <h4><i class="fas fa-chart-pie"></i> 项目整体完成度</h4>
+                            <div class="overall-chart-container">
+                                <canvas id="overallChartCanvas" width="160" height="160"></canvas>
+                            </div>
+                            <div class="overall-percent">完成 ${overallPercent}% (${comp}/${total})</div>
+                        </div>`;
+        
+        let pieHtml = `<div class="pie-grid">`;
+        for (let phaseInfo of orderedPhases) {
+            const stat = phaseStatsData.find(s => s.id === phaseInfo.id);
+            const percent = stat ? Math.round(stat.percent) : 0;
+            const completed = stat ? stat.completed : 0;
+            const totalTasks = stat ? stat.total : 0;
+            pieHtml += `<div class="pie-card">
+                            <h4><i class="fas ${phaseInfo.icon}"></i> ${phaseInfo.name}</h4>
+                            <div class="chart-container-small">
+                                <canvas id="phaseChart_${phaseInfo.id}" width="120" height="120"></canvas>
+                            </div>
+                            <div class="pie-percent">完成 ${percent}% (${completed}/${totalTasks})</div>
+                        </div>`;
+        }
+        pieHtml += `</div>`;
+        
+        const barHtml = `<div class="bar-card">
+                            <h4><i class="fas fa-chart-simple"></i> 各阶段完成率对比</h4>
+                            <div class="bar-chart-wrapper">
+                                <canvas id="barChartCanvas"></canvas>
+                            </div>
+                        </div>`;
+        
+        container.innerHTML = overallHtml + pieHtml + barHtml;
+        
+        const overallCtx = document.getElementById('overallChartCanvas').getContext('2d');
+        if (overallChart) overallChart.destroy();
+        overallChart = new Chart(overallCtx, {
+            type: 'doughnut',
+            data: { labels: ['已完成', '进行中', '延期', '未启动'], datasets: [{ data: [completedCount, inProgressCount, delayedCount, notStartedCount], backgroundColor: ['#3bff9e', '#0ff', '#ef4444', '#9ca3af'], borderColor: '#03070f', borderWidth: 2, cutout: '60%' }] },
+            options: { responsive: true, maintainAspectRatio: true, plugins: { legend: { position: 'bottom', labels: { color: '#b9e2ff', font: { size: 9 }, usePointStyle: true, pointStyle: 'circle' } } } }
+        });
+        
+        for (let key in phasePieCharts) if (phasePieCharts[key]) phasePieCharts[key].destroy();
+        phasePieCharts = {};
+        
+        for (let phaseInfo of orderedPhases) {
+            const stat = phaseStatsData.find(s => s.id === phaseInfo.id);
+            const canvas = document.getElementById(`phaseChart_${phaseInfo.id}`);
+            if (canvas && stat) {
+                const ctx = canvas.getContext('2d');
+                phasePieCharts[phaseInfo.id] = new Chart(ctx, {
+                    type: 'doughnut',
+                    data: { labels: ['已完成', '进行中', '延期', '未启动'], datasets: [{ data: [stat.completed, stat.inProgress, stat.delayed, stat.notStarted], backgroundColor: ['#3bff9e', '#0ff', '#ef4444', '#9ca3af'], borderColor: '#03070f', borderWidth: 2, cutout: '60%' }] },
+                    options: { responsive: true, maintainAspectRatio: true, plugins: { legend: { position: 'bottom', labels: { color: '#b9e2ff', font: { size: 8 }, usePointStyle: true, pointStyle: 'circle', boxWidth: 8 } } } }
+                });
+            }
+        }
+        
+        const barCtx = document.getElementById('barChartCanvas').getContext('2d');
+        if (barChart) barChart.destroy();
+        barChart = new Chart(barCtx, {
+            type: 'bar',
+            data: { labels: stats.map(p => p.name), datasets: [{ label: '完成率 (%)', data: stats.map(p => Math.round(p.percent)), backgroundColor: '#0ff', borderRadius: 6, barPercentage: 0.6, categoryPercentage: 0.7 }] },
+            options: { responsive: true, maintainAspectRatio: true, plugins: { legend: { position: 'top', labels: { color: '#ffffff', font: { size: 11, weight: '600' } } }, tooltip: { backgroundColor: '#0f172ae0', titleColor: '#9ceeff', bodyColor: '#e0f2fe', borderColor: '#0ff', borderWidth: 1 } }, scales: { y: { beginAtZero: true, max: 100, grid: { color: '#2d4a6e', lineWidth: 0.5 }, ticks: { color: '#ffffff', font: { size: 11, weight: '500' }, stepSize: 20 }, title: { display: true, text: '完成率 (%)', color: '#8dd0ff', font: { size: 11, weight: '500' } } }, x: { ticks: { color: '#ffffff', font: { size: 11, weight: '500' } }, grid: { display: false } } }, layout: { padding: { top: 10, bottom: 10, left: 10, right: 10 } } }
+        });
+    }
+    
+    function updateStatsRowCharts() {
+        let completedCount = 0, inProgressCount = 0, delayedCount = 0, notStartedCount = 0;
+        const todayStr = new Date().toISOString().slice(0,10);
+        for (let ph of appData.phases) {
+            for (let t of ph.tasks) {
+                if (t.completed) completedCount++;
+                else {
+                    const status = getTaskStatus(t, todayStr);
+                    if (status === 'delayed') delayedCount++;
+                    else if (status === 'notStarted') notStartedCount++;
+                    else inProgressCount++;
+                }
+            }
+        }
+        if (overallChart) {
+            overallChart.data.datasets[0].data = [completedCount, inProgressCount, delayedCount, notStartedCount];
+            overallChart.update();
+            const total = completedCount + inProgressCount + delayedCount + notStartedCount;
+            const percent = total ? Math.round((completedCount / total) * 100) : 0;
+            const percentDiv = document.querySelector('.overall-percent');
+            if (percentDiv) percentDiv.textContent = `完成 ${percent}% (${completedCount}/${total})`;
+        }
+        for (let ph of appData.phases) {
+            if (phasePieCharts[ph.id]) {
+                let pTotal = ph.tasks.length, pComp = 0, pInP = 0, pDel = 0, pNot = 0;
+                for (let t of ph.tasks) {
+                    if (t.completed) pComp++;
+                    else {
+                        const status = getTaskStatus(t, todayStr);
+                        if (status === 'delayed') pDel++;
+                        else if (status === 'notStarted') pNot++;
+                        else pInP++;
+                    }
+                }
+                phasePieCharts[ph.id].data.datasets[0].data = [pComp, pInP, pDel, pNot];
+                phasePieCharts[ph.id].update();
+                const percent = pTotal ? Math.round((pComp / pTotal) * 100) : 0;
+                const percentDiv = document.querySelector(`#phaseChart_${ph.id}`)?.parentElement?.nextElementSibling;
+                if (percentDiv) percentDiv.textContent = `完成 ${percent}% (${pComp}/${pTotal})`;
+            }
+        }
+        if (barChart) { const { phaseStats } = getStats(); barChart.data.datasets[0].data = phaseStats.map(p => Math.round(p.percent)); barChart.update(); }
+    }
+
+    function renderPhaseFilter() {
+        const container = document.getElementById('phaseFilterContainer');
+        let html = `<span class="filter-label"><i class="fas fa-filter"></i> 聚焦阶段：</span>`;
+        for (let phase of MASTER_PHASES) {
+            html += `<label class="filter-check">
+                        <input type="checkbox" value="${phase.id}" ${selectedPhaseIds.has(phase.id) ? 'checked' : ''}>
+                        <span>${phase.name}</span>
+                     </label>`;
+        }
+        container.innerHTML = html;
+        container.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+            cb.addEventListener('change', (e) => {
+                const phaseId = cb.value;
+                if (cb.checked) selectedPhaseIds.add(phaseId);
+                else selectedPhaseIds.delete(phaseId);
+                renderGantt();
+            });
+        });
+    }
+
+    function drawArrowBar(x, y, width, color) {
+        const barHeight = 28, arrowSize = 10;
+        if (width <= arrowSize) return `<rect x="${x}" y="${y}" width="${width}" height="${barHeight}" rx="4" fill="${color}" opacity="0.9"/>`;
+        const rectWidth = width - arrowSize, arrowX = x + rectWidth;
+        const rectPath = `<rect x="${x}" y="${y}" width="${rectWidth}" height="${barHeight}" rx="4" fill="${color}" opacity="0.9"/>`;
+        const arrowPoly = `<polygon points="${arrowX},${y} ${arrowX+arrowSize},${y+barHeight/2} ${arrowX},${y+barHeight}" fill="${color}" opacity="0.9"/>`;
+        return rectPath + arrowPoly;
+    }
+
+    // 甘特图渲染 - 仅修复图标显示问题
+    function renderGantt() {
+        const phasesToShow = MASTER_PHASES.filter(ph => selectedPhaseIds.has(ph.id));
+        if (phasesToShow.length === 0) {
+            document.getElementById('ganttSvg').innerHTML = `<svg width="100%" height="200"><text x="50%" y="100" fill="#6f9bc0" font-size="14" text-anchor="middle">请至少选择一个阶段</text></svg>`;
+            return;
+        }
+        const todayStr = new Date().toISOString().slice(0,10);
+        const tasksByPhase = {};
+        for (let ph of appData.phases) {
+            tasksByPhase[ph.id] = ph.tasks.filter(t => t.startDate && t.planDate).map(t => ({
+                id: t.id, name: t.name, start: new Date(t.startDate), end: new Date(t.planDate), completed: t.completed,
+                startStr: formatChineseDate(t.startDate), endStr: formatChineseDate(t.planDate),
+                status: getTaskStatus(t, todayStr)
+            }));
+        }
+        let globalMin = null, globalMax = null;
+        for (let ph of phasesToShow) {
+            for (let t of (tasksByPhase[ph.id] || [])) {
+                let s = t.start, e = t.end;
+                if (!globalMin || s < globalMin) globalMin = s;
+                if (!globalMax || e > globalMax) globalMax = e;
+            }
+        }
+        if (!globalMin || !globalMax) {
+            globalMin = new Date(); globalMax = new Date(); 
+            globalMin.setDate(globalMin.getDate() - 30); globalMax.setDate(globalMax.getDate() + 30);
+        }
+        const taskNameWidth = 200, dateColWidth = 10, rowH = 48, headerH = 80;
+        const wrapper = document.getElementById('ganttWrapper');
+        const containerWidth = wrapper ? wrapper.clientWidth - 40 : 1200;
+        const totalDaysSpan = Math.ceil((globalMax - globalMin) / 86400000);
+        const paddingDays = Math.max(30, Math.ceil(totalDaysSpan * 0.2));
+        const totalDaysRaw = totalDaysSpan + paddingDays;
+        let timelineWidth = Math.max(600, containerWidth - taskNameWidth - dateColWidth);
+        const daysToPixels = timelineWidth / totalDaysRaw;
+        const timelineStartX = taskNameWidth + dateColWidth;
+        const chartStart = new Date(globalMin.getTime() - (timelineStartX / daysToPixels) * 86400000);
+        let gridCount = Math.max(8, Math.min(16, Math.floor(timelineWidth / 90)));
+        let currentY = headerH;
+        let totalRows = 0;
+        for (let ph of phasesToShow) {
+            totalRows += 1;
+            const tasks = tasksByPhase[ph.id] || [];
+            totalRows += (tasks.length === 0 ? 1 : tasks.length);
+        }
+        const svgH = headerH + totalRows * rowH + 40;
+        const totalWidth = taskNameWidth + dateColWidth + timelineWidth;
+        let svg = `<svg width="${totalWidth}" height="${svgH}" xmlns="http://www.w3.org/2000/svg" style="background:#03070f; border-radius:24px; font-family:'Inter',sans-serif;">`;
+        for (let i = 0; i <= gridCount; i++) {
+            const x = timelineStartX + (i / gridCount) * timelineWidth;
+            svg += `<line x1="${x}" y1="0" x2="${x}" y2="${svgH}" stroke="#1e3a5f" stroke-width="0.8"/>`;
+            const dayOffset = (x - timelineStartX) / daysToPixels;
+            const date = new Date(chartStart.getTime() + dayOffset * 86400000);
+            svg += `<text x="${x+6}" y="28" fill="#ffffff" font-size="10" font-weight="600" transform="rotate(-15, ${x+6}, 28)">${date.getMonth()+1}/${date.getDate()}</text>`;
+        }
+        svg += `<rect x="0" y="0" width="${taskNameWidth}" height="${headerH}" fill="#0a1220" rx="8"/><text x="18" y="45" fill="#8dd0ff" font-size="13" font-weight="800">阶段 / 任务</text>`;
+        svg += `<rect x="${taskNameWidth}" y="0" width="${dateColWidth}" height="${headerH}" fill="#0a1220" rx="8"/><text x="${taskNameWidth+18}" y="45" fill="#8dd0ff" font-size="13" font-weight="800">状态 / 计划日期</text>`;
+        svg += `<rect x="${timelineStartX}" y="0" width="${timelineWidth}" height="${headerH}" fill="#0a1220" rx="8"/><text x="${timelineStartX+16}" y="45" fill="#8dd0ff" font-size="13" font-weight="800">时间轴 (计划开始 → 计划完成)  红色=延期未完成</text>`;
+        for (let phase of phasesToShow) {
+            const tasks = tasksByPhase[phase.id] || [];
+            svg += `<rect x="0" y="${currentY}" width="${taskNameWidth}" height="${rowH}" fill="#1e2a3e" rx="8"/><rect x="${taskNameWidth}" y="${currentY}" width="${dateColWidth}" height="${rowH}" fill="#1e2a3e" rx="8"/><rect x="${timelineStartX}" y="${currentY}" width="${timelineWidth}" height="${rowH}" fill="#1e2a3e" rx="8"/>`;
+            svg += `<text x="18" y="${currentY+30}" fill="#f5b042" font-size="13" font-weight="800">📁 ${escapeHtml(phase.name)}</text>`;
+            currentY += rowH;
+            if (tasks.length === 0) {
+                svg += `<rect x="0" y="${currentY}" width="${taskNameWidth}" height="${rowH}" fill="#0f1826"/><rect x="${taskNameWidth}" y="${currentY}" width="${dateColWidth}" height="${rowH}" fill="#0f1826"/><rect x="${timelineStartX}" y="${currentY}" width="${timelineWidth}" height="${rowH}" fill="#0f1826"/>`;
+                svg += `<text x="26" y="${currentY+30}" fill="#8aaec0" font-size="11" font-style="italic">暂无任务</text>`;
+                currentY += rowH;
+            } else {
+                for (let task of tasks) {
+                    const startPx = timelineStartX + (task.start.getTime() - chartStart.getTime()) / 86400000 * daysToPixels;
+                    const endPx = timelineStartX + (task.end.getTime() - chartStart.getTime()) / 86400000 * daysToPixels;
+                    let barX = Math.max(timelineStartX, startPx);
+                    let barW = Math.max(3, endPx - barX);
+                    let color = task.completed ? '#3bff9e' : (task.status === 'delayed' ? '#ef4444' : (task.status === 'notStarted' ? '#9ca3af' : '#0ff'));
+                    svg += `<rect x="0" y="${currentY}" width="${taskNameWidth}" height="${rowH}" fill="#0f1826"/><rect x="${taskNameWidth}" y="${currentY}" width="${dateColWidth}" height="${rowH}" fill="#0f1826"/><rect x="${timelineStartX}" y="${currentY}" width="${timelineWidth}" height="${rowH}" fill="#0f1826"/>`;
+                    svg += `<text x="18" y="${currentY+30}" fill="#c4e6ff" font-size="11" font-weight="600">${escapeHtml(task.name.length > 20 ? task.name.slice(0,17)+'...' : task.name)}</text>`;
+                    svg += `<text x="${taskNameWidth + 12}" y="${currentY+30}" fill="#ffffff" font-size="11" font-weight="500">${task.startStr} ~ ${task.endStr}</text>`;
+                    const statusX = taskNameWidth + 135;
+                    if (task.status === 'completed') {
+                        svg += `<rect x="${statusX}" y="${currentY+10}" width="80" height="28" rx="14" fill="#0b5e42" opacity="0.9"/><text x="${statusX+40}" y="${currentY+30}" fill="#a7f0d0" font-size="11" font-weight="600" text-anchor="middle">✓ 已完成</text>`;
+                    } else if (task.status === 'delayed') {
+                        svg += `<rect x="${statusX}" y="${currentY+10}" width="80" height="28" rx="14" fill="#7f1a1a" opacity="0.9"/><text x="${statusX+40}" y="${currentY+30}" fill="#ffb4a2" font-size="11" font-weight="600" text-anchor="middle">⚠ 延期</text>`;
+                    } else if (task.status === 'notStarted') {
+                        svg += `<rect x="${statusX}" y="${currentY+10}" width="80" height="28" rx="14" fill="#4b5563" opacity="0.9"/><text x="${statusX+40}" y="${currentY+30}" fill="#d1d5db" font-size="11" font-weight="600" text-anchor="middle">⏸ 未启动</text>`;
+                    } else {
+                        svg += `<rect x="${statusX}" y="${currentY+10}" width="80" height="28" rx="14" fill="#1e3a5f" opacity="0.9"/><text x="${statusX+40}" y="${currentY+30}" fill="#9ceeff" font-size="11" font-weight="600" text-anchor="middle">⏳ 进行中</text>`;
+                    }
+                    svg += drawArrowBar(barX, currentY + 10, barW, color);
+                    svg += `<title>${escapeHtml(task.name)}: 计划 ${task.startStr} → ${task.endStr}</title>`;
+                    currentY += rowH;
+                }
+            }
+        }
+        svg += `</svg>`;
+        const ganttSvg = document.getElementById('ganttSvg');
+        ganttSvg.innerHTML = svg;
+        ganttSvg.setAttribute('height', svgH);
+        if (wrapper) wrapper.style.minWidth = `${totalWidth + 20}px`;
+    }
+
+    function renderPhases() {
+        const container = document.getElementById('phasesContainer');
+        const { phaseStats } = getStats();
+        const today = new Date().toISOString().slice(0,10);
+        let html = '';
+        for (let phase of appData.phases) {
+            const stat = phaseStats.find(s => s.id === phase.id);
+            const percent = stat?.percent || 0;
+            html += `<div class="phase-card"><div class="phase-header"><i class="${phase.icon} phase-icon"></i><div class="phase-name">${escapeHtml(phase.name)}</div><button class="phase-reset" data-phase-id="${phase.id}"><i class="fas fa-undo-alt"></i></button></div>
+            <div class="progress-area"><div class="progress-bar-bg"><div class="progress-fill" style="width:${percent}%"></div></div><div style="display:flex; justify-content:space-between; margin-top:6px; font-size:0.7rem;"><span>${stat?.completed||0}/${stat?.total||0} 任务</span><span>${Math.round(percent)}%</span></div></div>
+            <div class="task-list">`;
+            for (let task of phase.tasks) {
+                const status = getTaskStatus(task, today);
+                const isDelayed = (status === 'delayed');
+                const isNotStarted = (status === 'notStarted');
+                const actualDateStr = task.actualDate ? task.actualDate.slice(0,10) : '';
+                let statusText = task.completed ? '✓完成' : (isDelayed ? '⚠延期' : (isNotStarted ? '⏸未启动' : '⏳进行中'));
+                html += `<div class="task-item"><div class="task-main-row"><div class="task-info"><input type="checkbox" class="task-check" ${task.completed ? 'checked' : ''} data-phase="${phase.id}" data-task="${task.id}"><span class="task-name">${escapeHtml(task.name)}</span></div><span class="badge ${task.completed ? 'done' : ''}">${statusText}</span></div>
+                <div class="timeline-row"><div class="date-field"><i class="fas fa-calendar-day"></i><span>开始:</span><input type="date" class="date-input start-date" data-phase="${phase.id}" data-task="${task.id}" value="${task.startDate || ''}"></div>
+                <div class="date-field"><i class="fas fa-calendar-week"></i><span>计划:</span><input type="date" class="date-input plan-date" data-phase="${phase.id}" data-task="${task.id}" value="${task.planDate || ''}"></div>
+                <div class="date-field"><i class="fas fa-check-circle"></i><span>实际:</span><input type="date" class="date-input actual-date" data-phase="${phase.id}" data-task="${task.id}" value="${actualDateStr}" ${task.completed ? '' : 'disabled'}></div>
+                ${isDelayed ? `<div class="delay-warning"><i class="fas fa-exclamation-triangle"></i> 延期 ${Math.floor((new Date(today) - new Date(task.planDate)) / 86400000)}天</div>` : (task.completed ? `<div class="on-time-badge"><i class="fas fa-calendar-check"></i> 已完成</div>` : (isNotStarted ? `<div class="on-time-badge" style="background:#4b556360; color:#d1d5db;"><i class="fas fa-clock"></i> 未启动</div>` : `<div class="on-time-badge"><i class="fas fa-hourglass-half"></i> 进行中</div>`))}</div>
+                <div class="deliverable-area"><div class="file-list" id="fl-${phase.id}-${task.id}">${renderFileTags(task.deliverables)}</div><button class="upload-btn-sm" data-phase="${phase.id}" data-task="${task.id}"><i class="fas fa-paperclip"></i> 交付件 (${task.deliverables?.length||0})</button></div></div>`;
+            }
+            html += `</div></div>`;
+        }
+        container.innerHTML = html;
+        attachEvents();
+        updateMetrics();
+        renderStatsRow();
+        renderGantt();
+    }
+
+    function getDelayDays(p, t) { if (!p) return 0; return Math.floor((new Date(t) - new Date(p)) / 86400000); }
+
+    function updatePendingData(phaseId, taskId, updates) {
+        if (!pendingData) return;
+        const phase = pendingData.find(p => p.id === phaseId);
+        if (phase) {
+            const task = phase.tasks.find(t => t.id === taskId);
+            if (task) {
+                Object.assign(task, updates);
+                hasPendingChanges = true;
+                applyPendingChanges();
+            }
+        }
+    }
+
+    function fullRefresh() { renderPhases(); }
+    function resetAll() { if (confirm('重置全部任务（暂存）？')) { pendingData.forEach(p => p.tasks.forEach(t => { t.completed = false; t.actualDate = null; })); hasPendingChanges = true; applyPendingChanges(); } }
+    function completeAll() { if (confirm('全部完成（暂存）？')) { let td = new Date().toISOString().slice(0,10); pendingData.forEach(p => p.tasks.forEach(t => { if (!t.completed) { t.completed = true; t.actualDate = td; } })); hasPendingChanges = true; applyPendingChanges(); } }
+    function exportBackup() { let a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ version: "COZE_PROJECT_V30", phases: pendingData || appData.phases }, null, 2)], { type: "application/json" })); a.download = `coze_project_${Date.now()}.json`; a.click(); }
+    function importBackup(file) { let r = new FileReader(); r.onload = ev => { try { let imp = JSON.parse(ev.target.result); if (imp.phases && imp.phases.length === MASTER_PHASES.length) { pendingData = imp.phases; hasPendingChanges = true; applyPendingChanges(); alert("备份已加载到暂存区，请点击【保存所有更改】持久化（需密码）"); } else alert("阶段数量不符"); } catch(e) { alert("无效备份文件"); } }; r.readAsText(file); }
+    function bindGlobal() {
+        document.getElementById('resetAllBtn').onclick = resetAll;
+        document.getElementById('completeAllBtn').onclick = completeAll;
+        document.getElementById('exportBackupBtn').onclick = exportBackup;
+        document.getElementById('importBackupBtn').onclick = () => document.getElementById('importFile').click();
+        document.getElementById('importFile').onchange = e => { if (e.target.files[0]) importBackup(e.target.files[0]); e.target.value = ''; };
+        document.getElementById('saveAllBtn').onclick = () => { saveToStorageWithPassword(); };
+    }
+    function escapeHtml(s) { return s.replace(/[&<>]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[m])); }
+
+    loadPhaseFilterState();
+    loadData();
+    renderPhaseFilter();
+    bindGlobal();
+    fullRefresh();
+    window.addEventListener('resize', () => { renderGantt(); renderStatsRow(); });
+</script>
+</body>
+</html>
